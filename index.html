@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>알고리즘 실습 활동지</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-slate-100">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo } = React;
+
+    // --- 데이터 및 상수 ---
+    const SHOPPING_STEPS = ["물건을 판매하는 사이트에 접속한다.", "자신이 원하는 물건을 검색한다.", "원하는 물건의 수량과 세부사항을 선택한다.", "물건을 받을 배송지를 입력한다.", "결제 수단을 선택한다.", "결제한다."];
+    const SHOPPING_SHUFFLED = ["결제 수단을 선택한다.", "자신이 원하는 물건을 검색한다.", "물건을 받을 배송지를 입력한다.", "물건을 판매하는 사이트에 접속한다.", "결제한다.", "원하는 물건의 수량과 세부사항을 선택한다."];
+
+    const YES_NO_ANIMALS = ["뱀", "개", "독수리", "말", "고양이", "쥐", "토끼", "개미", "거미", "고등어", "나비", "벌", "도마뱀", "코끼리"];
+    const YES_NO_TARGETS = {
+      tailNo: ["개미", "거미", "고등어"], barkYes: ["개"], wingNo: ["뱀", "말", "고양이", "쥐", "토끼", "도마뱀", "코끼리"], wingYes: ["독수리", "나비", "벌"],
+    };
+
+    const FLOW_SHAPE_GUIDE = [
+      { type: "start", label: "시작/끝", desc: "순서도의 시작과 끝을 나타냅니다." },
+      { type: "process", label: "처리", desc: "해야 할 행동이나 작업 내용을 적습니다." },
+      { type: "decision", label: "조건", desc: "예/아니오처럼 판단이 필요한 질문을 적습니다." },
+      { type: "connector", label: "흐름선", desc: "순서와 방향을 화살표로 이어 줍니다." },
+    ];
+
+    const SHAPE_LIBRARY = [
+      { type: "start", label: "시작/끝", defaultText: "시작" },
+      { type: "process", label: "처리", defaultText: "내용 입력" },
+      { type: "decision", label: "조건", defaultText: "질문 입력" },
+      { type: "end", label: "끝", defaultText: "끝" },
+    ];
+
+    const RAMEN_PROBLEM = "라면을 끓여야 한다. 냄비에 물을 붓고 물을 끓인다. 물이 끓는다면 냄비에 면과 수프를 넣는다. 3분 동안 물을 더 끓인 후 불을 끈다.";
+
+    const STATIC_CROSSWALK_NODES = [
+      { id: "s", type: "start", text: "시작", x: 330, y: 20 },
+      { id: "p", type: "process", text: "횡단보도가 나올 때까지\n직진한다.", x: 300, y: 120 },
+      { id: "d", type: "decision", text: "신호등의 색이\n초록색인가?", x: 310, y: 240 },
+      { id: "y", type: "process", text: "건너간다", x: 100, y: 400 },
+      { id: "n", type: "process", text: "기다린다", x: 500, y: 400 },
+      { id: "e", type: "end", text: "끝", x: 330, y: 540 },
+    ];
+    const STATIC_CROSSWALK_CONNECTIONS = [
+      { id: "c1", from: "s", to: "p", fromSide: "bottom", toSide: "top" },
+      { id: "c2", from: "p", to: "d", fromSide: "bottom", toSide: "top" },
+      { id: "c3", from: "d", to: "y", fromSide: "left", toSide: "top", via: [{ x: 200, y: 295 }], label: "YES", labelX: 250, labelY: 285 },
+      { id: "c4", from: "d", to: "n", fromSide: "right", toSide: "top", via: [{ x: 600, y: 295 }], label: "NO", labelX: 540, labelY: 285 },
+      { id: "c5", from: "y", to: "e", fromSide: "bottom", toSide: "left", via: [{ x: 200, y: 570 }] },
+      { id: "c6", from: "n", to: "e", fromSide: "bottom", toSide: "right", via: [{ x: 600, y: 570 }] },
+    ];
+
+    const STATIC_VENDING_NODES = [
+      { id: "s", type: "start", text: "시작", x: 380, y: 20 },
+      { id: "d1", type: "decision", text: "원하는 음료수가\n있는가?", x: 360, y: 120 },
+      { id: "other", type: "process", text: "다른 자판기로 간다", x: 50, y: 140 },
+      { id: "otherEnd", type: "end", text: "끝", x: 80, y: 260 },
+      { id: "coin", type: "process", text: "동전을 넣는다", x: 350, y: 270 },
+      { id: "d2", type: "decision", text: "투입된 동전은\n충분한가?", x: 360, y: 380 },
+      { id: "more", type: "process", text: "동전을 더 넣는다", x: 50, y: 400 },
+      { id: "press", type: "process", text: "버튼을 누른다", x: 350, y: 530 },
+      { id: "out", type: "process", text: "음료수가 나온다", x: 350, y: 640 },
+      { id: "take", type: "process", text: "음료수를 꺼낸다", x: 350, y: 750 },
+      { id: "d3", type: "decision", text: "거스름돈이\n있는가?", x: 660, y: 735 },
+      { id: "change", type: "process", text: "거스름돈이 나온다", x: 660, y: 500 },
+      { id: "takeChange", type: "process", text: "거스름돈을 꺼낸다", x: 660, y: 610 },
+      { id: "end", type: "end", text: "끝", x: 690, y: 880 },
+    ];
+    const STATIC_VENDING_CONNECTIONS = [
+      { id: "v1", from: "s", to: "d1", fromSide: "bottom", toSide: "top" },
+      { id: "v2", from: "d1", to: "other", fromSide: "left", toSide: "top", via: [{ x: 150, y: 175 }], label: "아니오", labelX: 250, labelY: 165 },
+      { id: "v3", from: "other", to: "otherEnd", fromSide: "bottom", toSide: "top" },
+      { id: "v4", from: "d1", to: "coin", fromSide: "bottom", toSide: "top", label: "예", labelX: 470, labelY: 250 },
+      { id: "v5", from: "coin", to: "d2", fromSide: "bottom", toSide: "top" },
+      { id: "v6", from: "d2", to: "more", fromSide: "left", toSide: "top", via: [{ x: 150, y: 435 }], label: "아니오", labelX: 250, labelY: 425 },
+      { id: "v7", from: "more", to: "d2", fromSide: "bottom", toSide: "left", via: [{ x: 150, y: 500 }, { x: 300, y: 500 }, { x: 300, y: 435 }] },
+      { id: "v8", from: "d2", to: "press", fromSide: "bottom", toSide: "top", label: "예", labelX: 470, labelY: 510 },
+      { id: "v9", from: "press", to: "out", fromSide: "bottom", toSide: "top" },
+      { id: "v10", from: "out", to: "take", fromSide: "bottom", toSide: "top" },
+      { id: "v11", from: "take", to: "d3", fromSide: "right", toSide: "left" },
+      { id: "v12", from: "d3", to: "change", fromSide: "top", toSide: "right", via: [{ x: 750, y: 450 }, { x: 900, y: 450 }, { x: 900, y: 535 }], label: "예", labelX: 770, labelY: 440 },
+      { id: "v13", from: "change", to: "takeChange", fromSide: "bottom", toSide: "top" },
+      { id: "v14", from: "takeChange", to: "end", fromSide: "bottom", toSide: "top" },
+      { id: "v15", from: "d3", to: "end", fromSide: "bottom", toSide: "top", label: "아니오", labelX: 770, labelY: 860 },
+    ];
+
+    const DEFAULT_BLANK_NODES = [
+      { id: 101, type: "start", text: "시작", x: 120, y: 110 },
+      { id: 102, type: "process", text: "문제 해결 단계를\n입력하세요", x: 360, y: 110 },
+      { id: 103, type: "end", text: "끝", x: 650, y: 110 },
+    ];
+    const DEFAULT_BLANK_CONNECTIONS = [{ id: "b1", fromId: 101, toId: 102 }, { id: "b2", fromId: 102, toId: 103 }];
+
+    // --- 유틸리티 함수 ---
+    function arraysEqual(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+    
+    // 💡 도형 크기 변경 (정마름모 -> 표준 가로형 순서도 마름모)
+    function shapeSize(type) {
+      if (type === "decision") return { width: 180, height: 110 };
+      if (type === "start" || type === "end") return { width: 140, height: 60 };
+      return { width: 200, height: 70 };
+    }
+    function defaultTextForType(type) {
+      if (type === "start") return "시작";
+      if (type === "end") return "끝";
+      if (type === "decision") return "조건 입력";
+      return "내용 입력";
+    }
+    function createNode(type, x, y) {
+      return { id: Date.now() + Math.floor(Math.random() * 100000), type, text: defaultTextForType(type), x, y };
+    }
+    function getAnchorPoint(node, side) {
+      const { width, height } = shapeSize(node.type);
+      const cx = node.x + width / 2;
+      const cy = node.y + height / 2;
+      if (side === "top") return { x: cx, y: node.y };
+      if (side === "bottom") return { x: cx, y: node.y + height };
+      if (side === "left") return { x: node.x, y: cy };
+      return { x: node.x + width, y: cy };
+    }
+    function chooseBestSides(fromNode, toNode) {
+      const { width: fw, height: fh } = shapeSize(fromNode.type);
+      const { width: tw, height: th } = shapeSize(toNode.type);
+      const dx = (toNode.x + tw / 2) - (fromNode.x + fw / 2);
+      const dy = (toNode.y + th / 2) - (fromNode.y + fh / 2);
+      if (Math.abs(dx) > Math.abs(dy)) return dx >= 0 ? { fromSide: "right", toSide: "left" } : { fromSide: "left", toSide: "right" };
+      return dy >= 0 ? { fromSide: "bottom", toSide: "top" } : { fromSide: "top", toSide: "bottom" };
+    }
+    function orthogonalPoints(start, end) {
+      if (Math.abs(start.x - end.x) > Math.abs(start.y - end.y)) {
+        const midX = (start.x + end.x) / 2;
+        return [start, { x: midX, y: start.y }, { x: midX, y: end.y }, end];
+      }
+      const midY = (start.y + end.y) / 2;
+      return [start, { x: start.x, y: midY }, { x: end.x, y: midY }, end];
+    }
+    function pointsToPath(points) {
+      if (!points.length) return "";
+      return points.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`).join(" ");
+    }
+    function buildConnectionPath(connection, nodesMap) {
+      const fromNode = nodesMap.get(connection.fromId || connection.from);
+      const toNode = nodesMap.get(connection.toId || connection.to);
+      if (!fromNode || !toNode) return "";
+      const sides = chooseBestSides(fromNode, toNode);
+      const start = getAnchorPoint(fromNode, connection.fromSide || sides.fromSide);
+      const end = getAnchorPoint(toNode, connection.toSide || sides.toSide);
+      const points = connection.via ? [start, ...connection.via, end] : orthogonalPoints(start, end);
+      return pointsToPath(points);
+    }
+    function getConnectionLabelCoords(connection, nodesMap) {
+      const fromNode = nodesMap.get(connection.fromId || connection.from);
+      const toNode = nodesMap.get(connection.toId || connection.to);
+      if (!fromNode || !toNode) return null;
+      if (connection.labelX && connection.labelY) return { x: connection.labelX, y: connection.labelY };
+      
+      const sides = chooseBestSides(fromNode, toNode);
+      const start = getAnchorPoint(fromNode, connection.fromSide || sides.fromSide);
+      const end = getAnchorPoint(toNode, connection.toSide || sides.toSide);
+      const points = connection.via ? [start, ...connection.via, end] : orthogonalPoints(start, end);
+      
+      let lx = (points[0].x + points[1].x) / 2;
+      let ly = (points[0].y + points[1].y) / 2;
+      if (start.y === points[1].y) ly -= 12; else lx += 18;
+      return { x: lx, y: ly };
+    }
+    function buildPreviewPath(node, point) {
+      if (!node || !point) return "";
+      const { width, height } = shapeSize(node.type);
+      const center = { x: node.x + width / 2, y: node.y + height / 2 };
+      const dx = point.x - center.x;
+      const dy = point.y - center.y;
+      const startSide = Math.abs(dx) > Math.abs(dy) ? (dx >= 0 ? "right" : "left") : (dy >= 0 ? "bottom" : "top");
+      const start = getAnchorPoint(node, startSide);
+      return pointsToPath(orthogonalPoints(start, point));
+    }
+
+    // --- 💡 공통 도형 컴포넌트 (SVG 마름모 도입) ---
+    function FlowShape({ type, text, selected = false, editable = false, onTextChange }) {
+      const { width, height } = shapeSize(type);
+      const isDecision = type === "decision";
+      const isStartEnd = type === "start" || type === "end";
+
+      return (
+        <div className={`relative flex items-center justify-center ${selected ? "ring-4 ring-sky-400 rounded-lg" : ""} cursor-pointer drop-shadow-sm`} style={{ width, height }}>
+          {/* 가상 SVG 배경으로 도형 그리기 */}
+          <svg className="absolute inset-0 w-full h-full pointer-events-none">
+            {isStartEnd && <rect x="2" y="2" width={width-4} height={height-4} rx={height/2} fill="#ffffff" stroke="#334155" strokeWidth="2.5" />}
+            {type === "process" && <rect x="2" y="2" width={width-4} height={height-4} rx="8" fill="#ffffff" stroke="#334155" strokeWidth="2.5" />}
+            {/* 정마름모가 아닌 자연스러운 다이아몬드 비율 구현 */}
+            {isDecision && <polygon points={`${width/2},2 ${width-2},${height/2} ${width/2},${height-2} 2,${height/2}`} fill="#FEF3C7" stroke="#334155" strokeWidth="2.5" />}
+          </svg>
+          
+          <div className="relative z-10 w-full h-full flex items-center justify-center" style={{ padding: isDecision ? '10px 30px' : '10px 16px' }}>
+            {editable ? (
+              <textarea value={text} onChange={(e) => onTextChange?.(e.target.value)} className="w-full h-full resize-none border-none bg-transparent text-center text-sm leading-tight outline-none font-bold text-slate-800 flex items-center" />
+            ) : (
+              <div className="whitespace-pre-line text-center text-sm leading-tight font-bold text-slate-800">{text}</div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    function StaticFlowCanvas({ width, height, nodes, connections, markerId }) {
+      const nodesMap = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
+      return (
+        <div className="relative overflow-x-auto rounded-3xl border border-slate-200 bg-white p-4">
+          <div className="relative" style={{ width, height }}>
+            <svg className="absolute inset-0" width={width} height={height}>
+              <defs><marker id={markerId} markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569" /></marker></defs>
+              {connections.map((connection) => {
+                const path = buildConnectionPath(connection, nodesMap);
+                return (
+                  <g key={connection.id}>
+                    <path d={path} fill="none" stroke="#475569" strokeWidth="3" markerEnd={`url(#${markerId})`} strokeLinejoin="round" />
+                    {connection.label && (
+                      <text x={connection.labelX} y={connection.labelY} fontSize="14" fontWeight="800" fill="#0ea5e9">{connection.label}</text>
+                    )}
+                  </g>
+                );
+              })}
+            </svg>
+            {nodes.map((node) => (
+              <div key={node.id} className="absolute" style={{ left: node.x, top: node.y }}>
+                <FlowShape type={node.type} text={node.text} />
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    // --- 에디터 캔버스 ---
+    function FlowEditorCanvas({ title, problemText, allowProblemEdit = false, problemValue, setProblemValue, nodes, setNodes, connections, setConnections, canvasId }) {
+      const canvasRef = useRef(null);
+      const [selectedNodeId, setSelectedNodeId] = useState(null);
+      const [selectedConnectionId, setSelectedConnectionId] = useState(null);
+      const [dragInfo, setDragInfo] = useState(null);
+      const [connectMode, setConnectMode] = useState(false);
+      const [connectingFromId, setConnectingFromId] = useState(null);
+      const [mousePoint, setMousePoint] = useState(null);
+
+      const nodesMap = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
+      const selectedNode = nodes.find((node) => node.id === selectedNodeId) || null;
+      const connectingFromNode = nodes.find((node) => node.id === connectingFromId) || null;
+
+      useEffect(() => {
+        if (!dragInfo) return undefined;
+        const handleMove = (e) => {
+          if (!canvasRef.current) return;
+          const rect = canvasRef.current.getBoundingClientRect();
+          setNodes((prev) => prev.map((node) => (node.id === dragInfo.id ? { ...node, x: Math.max(10, e.clientX - rect.left - dragInfo.offsetX), y: Math.max(10, e.clientY - rect.top - dragInfo.offsetY) } : node)));
+        };
+        const handleUp = () => setDragInfo(null);
+        window.addEventListener("mousemove", handleMove); window.addEventListener("mouseup", handleUp);
+        return () => { window.removeEventListener("mousemove", handleMove); window.removeEventListener("mouseup", handleUp); };
+      }, [dragInfo, setNodes]);
+
+      const handleDrop = (e) => {
+        e.preventDefault(); if (!canvasRef.current) return;
+        const type = e.dataTransfer.getData("shape-type"); if (!type) return;
+        const rect = canvasRef.current.getBoundingClientRect();
+        const { width, height } = shapeSize(type);
+        setNodes((prev) => [...prev, createNode(type, e.clientX - rect.left - width / 2, e.clientY - rect.top - height / 2)]);
+      };
+
+      const handleNodeClick = (nodeId) => {
+        if (connectMode) {
+          if (!connectingFromId) { setConnectingFromId(nodeId); return; }
+          if (connectingFromId === nodeId) { setConnectingFromId(null); return; }
+          if (!connections.some((c) => c.fromId === connectingFromId && c.toId === nodeId)) {
+            setConnections((prev) => [...prev, { id: `${Date.now()}`, fromId: connectingFromId, toId: nodeId, label: "" }]);
+          }
+          setConnectingFromId(null); return;
+        }
+        setSelectedNodeId(nodeId); setSelectedConnectionId(null);
+      };
+
+      const updateConnectionLabel = (label) => {
+        if (selectedConnectionId) setConnections((prev) => prev.map((c) => c.id === selectedConnectionId ? { ...c, label } : c));
+      };
+
+      return (
+        <div className="grid gap-6 xl:grid-cols-[340px_1fr]">
+          <div className="space-y-4 rounded-3xl bg-slate-50 p-5 h-fit">
+            <div>
+              <h3 className="text-xl font-bold">{title}</h3>
+              <div className="mt-3 rounded-2xl bg-white p-4">
+                <div className="mb-2 text-sm font-semibold text-slate-500">문제 상황</div>
+                {allowProblemEdit ? (
+                  <textarea value={problemValue} onChange={(e) => setProblemValue?.(e.target.value)} className="min-h-32 w-full rounded-2xl border border-slate-300 px-4 py-3 outline-none font-medium" placeholder="해결하고 싶은 문제 상황을 입력하세요." />
+                ) : (
+                  <p className="whitespace-pre-line leading-7 text-slate-700 font-medium">{problemText}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-white p-4">
+              <div className="text-sm font-semibold text-slate-500">도형 팔레트</div>
+              <div className="mt-3 grid gap-3 grid-cols-2">
+                {SHAPE_LIBRARY.map((shape) => (
+                  <div key={shape.type} draggable onDragStart={(e) => e.dataTransfer.setData("shape-type", shape.type)} className="cursor-grab rounded-2xl border border-slate-200 bg-slate-50 p-3 flex flex-col items-center hover:border-sky-300 transition">
+                    <div className="mb-2 text-xs font-semibold">{shape.label}</div>
+                    <div className="scale-[0.45] origin-top h-8"><FlowShape type={shape.type} text={shape.defaultText} /></div>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-slate-500">도형을 오른쪽 캔버스로 끌어다 놓으세요.</p>
+            </div>
+
+            <div className="rounded-2xl bg-white p-4">
+              <div className="text-sm font-semibold text-slate-500">연결 및 초기화</div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button onClick={() => { setConnectMode(!connectMode); setConnectingFromId(null); }} className={`rounded-xl px-4 py-2 text-sm font-bold ${connectMode ? "bg-sky-500 text-white" : "bg-slate-200 text-slate-800 hover:bg-slate-300"}`}>
+                  {connectMode ? "연결 모드 종료" : "연결 모드 켜기"}
+                </button>
+                <button onClick={() => { setNodes([]); setConnections([]); }} className="rounded-xl bg-slate-200 px-4 py-2 text-sm font-bold text-slate-800 hover:bg-rose-100 hover:text-rose-600 transition">모두 지우기</button>
+              </div>
+              {connectMode && <p className="mt-3 text-xs text-sky-600 font-bold">시작 도형과 도착 도형을 차례대로 클릭하여 연결하세요.</p>}
+            </div>
+
+            <div className="rounded-2xl bg-white p-4 min-h-[140px]">
+              <div className="text-sm font-semibold text-slate-500">선택된 요소</div>
+              {selectedNode ? (
+                <div className="mt-3 space-y-3">
+                  <select value={selectedNode.type} onChange={(e) => setNodes((prev) => prev.map((n) => n.id === selectedNode.id ? { ...n, type: e.target.value } : n))} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold">
+                    <option value="start">시작/끝 도형</option><option value="process">처리 도형</option><option value="decision">조건 도형</option>
+                  </select>
+                  <button onClick={() => { setNodes((prev) => prev.filter((n) => n.id !== selectedNode.id)); setConnections((prev) => prev.filter((c) => c.fromId !== selectedNode.id && c.toId !== selectedNode.id)); setSelectedNodeId(null); }} className="w-full rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white">도형 삭제</button>
+                </div>
+              ) : selectedConnectionId ? (
+                <div className="mt-3 space-y-3">
+                  <div className="text-xs font-bold text-slate-500 mb-1">흐름선 라벨(조건) 추가</div>
+                  <div className="flex gap-2">
+                    <button onClick={() => updateConnectionLabel("예")} className="flex-1 rounded-xl bg-sky-100 text-sky-700 font-bold py-2 text-sm hover:bg-sky-200">예</button>
+                    <button onClick={() => updateConnectionLabel("아니오")} className="flex-1 rounded-xl bg-rose-100 text-rose-700 font-bold py-2 text-sm hover:bg-rose-200">아니오</button>
+                    <button onClick={() => updateConnectionLabel("")} className="flex-1 rounded-xl border border-slate-300 bg-white text-slate-600 font-bold py-2 text-sm hover:bg-slate-50">없음</button>
+                  </div>
+                  <button onClick={() => { setConnections((prev) => prev.filter((c) => c.id !== selectedConnectionId)); setSelectedConnectionId(null); }} className="w-full rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white mt-2">흐름선 삭제</button>
+                </div>
+              ) : (
+                <div className="mt-3 text-sm font-medium text-slate-400">도형이나 흐름선을 클릭하면 편집할 수 있습니다.</div>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-3xl bg-white p-4 shadow-sm flex flex-col h-[calc(100vh-180px)] min-h-[600px]">
+            <div ref={canvasRef} onClick={() => { if(connectMode && connectingFromId) return; setSelectedNodeId(null); setSelectedConnectionId(null); }} onMouseMove={(e) => {
+                if (!canvasRef.current) return;
+                const rect = canvasRef.current.getBoundingClientRect();
+                setMousePoint({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+              }} onDragOver={(e) => e.preventDefault()} onDrop={handleDrop} className="relative flex-1 overflow-auto rounded-2xl border border-slate-200 bg-[linear-gradient(to_right,#e2e8f0_1px,transparent_1px),linear-gradient(to_bottom,#e2e8f0_1px,transparent_1px)] bg-[size:28px_28px]">
+              <div className="relative min-w-[1500px] min-h-[1000px] w-full h-full">
+                <svg className="absolute inset-0 w-full h-full pointer-events-none">
+                  <defs>
+                    <marker id={`editorArrow-${canvasId}`} markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0f172a" /></marker>
+                    <marker id={`editorArrowActive-${canvasId}`} markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0284c7" /></marker>
+                  </defs>
+                  {connections.map((conn) => {
+                    const path = buildConnectionPath(conn, nodesMap);
+                    const labelCoords = getConnectionLabelCoords(conn, nodesMap);
+                    const isSelected = selectedConnectionId === conn.id;
+                    return (
+                      <g key={conn.id} className="pointer-events-auto cursor-pointer" onClick={(e) => { e.stopPropagation(); setSelectedConnectionId(conn.id); setSelectedNodeId(null); }}>
+                        <path d={path} fill="none" stroke={isSelected ? "#0284c7" : "#0f172a"} strokeWidth={isSelected ? 4 : 3} markerEnd={`url(#${isSelected ? `editorArrowActive-${canvasId}` : `editorArrow-${canvasId}`})`} strokeLinejoin="round" />
+                        <path d={path} fill="none" stroke="transparent" strokeWidth="20" />
+                        {conn.label && labelCoords && (
+                          <g>
+                            <rect x={labelCoords.x - 24} y={labelCoords.y - 12} width="48" height="24" fill="white" rx="6" stroke={isSelected ? "#0284c7" : "#cbd5e1"} strokeWidth="1.5" />
+                            <text x={labelCoords.x} y={labelCoords.y + 4.5} fontSize="13" fontWeight="bold" fill={conn.label === '예' ? "#0284c7" : "#e11d48"} textAnchor="middle">{conn.label}</text>
+                          </g>
+                        )}
+                      </g>
+                    );
+                  })}
+                  {connectMode && connectingFromNode && mousePoint && <path d={buildPreviewPath(connectingFromNode, mousePoint)} fill="none" stroke="#0ea5e9" strokeWidth="3" strokeDasharray="8 6" />}
+                </svg>
+                {nodes.map((node) => {
+                  const { width, height } = shapeSize(node.type);
+                  return (
+                    <div key={node.id} className="absolute pointer-events-auto" style={{ left: node.x, top: node.y, width, height }} onClick={(e) => { e.stopPropagation(); handleNodeClick(node.id); }}>
+                      <button onMouseDown={(e) => { e.stopPropagation(); if(canvasRef.current) { const rect = canvasRef.current.getBoundingClientRect(); setDragInfo({ id: node.id, offsetX: e.clientX - rect.left - node.x, offsetY: e.clientY - rect.top - node.y }); } }} onClick={(e) => e.stopPropagation()} className="absolute -top-3 left-1/2 z-20 -translate-x-1/2 rounded-full bg-slate-900 px-3 py-1 text-[11px] font-bold text-white shadow hover:bg-slate-700 cursor-move">이동</button>
+                      <FlowShape type={node.type} text={node.text} selected={selectedNodeId === node.id} editable={selectedNodeId === node.id} onTextChange={(val) => setNodes((prev) => prev.map((n) => n.id === node.id ? { ...n, text: val } : n))} />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // --- 탭 컴포넌트 ---
+    function SequenceTab({ chosenSteps, remainingSteps, addStep, removeStep, checkSequence, resetSequence, sequenceResult, schoolSteps, setSchoolSteps }) {
+      return (
+        <div className="rounded-3xl bg-white p-6 shadow-sm">
+          <h2 className="text-2xl font-bold mb-6">1. 인터넷에서 물건 구매하기</h2>
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div>
+              <h3 className="mb-3 text-lg font-semibold text-slate-700">남은 단계 카드 (클릭하세요)</h3>
+              <div className="flex flex-wrap gap-2 rounded-3xl bg-slate-50 p-4 min-h-[160px]">
+                {remainingSteps.map((step, idx) => <button key={`${step}-${idx}`} onClick={() => addStep(idx)} className="rounded-2xl border border-slate-300 bg-white px-4 py-2 text-left text-sm shadow-sm font-medium hover:bg-slate-100 transition">{step}</button>)}
+              </div>
+            </div>
+            <div>
+              <h3 className="mb-3 text-lg font-semibold text-slate-700">완성된 알고리즘 순서</h3>
+              <div className="space-y-2 rounded-3xl bg-sky-50 p-4 min-h-[160px]">
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <button key={idx} onClick={() => chosenSteps[idx] && removeStep(idx)} className="flex min-h-12 w-full items-center rounded-2xl border border-dashed border-sky-300 bg-white px-4 py-2 text-left text-sm hover:border-rose-400 transition">
+                    <span className="mr-3 font-extrabold text-sky-400">{idx + 1}</span>
+                    <span className="font-medium text-slate-800">{chosenSteps[idx] || "여기에 단계를 놓으세요."}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="mt-6 flex flex-wrap gap-2 items-center">
+            <button onClick={checkSequence} className="rounded-2xl bg-slate-900 px-5 py-2.5 font-bold text-white">정답 확인</button>
+            <button onClick={resetSequence} className="rounded-2xl bg-slate-200 px-5 py-2.5 font-bold text-slate-800">다시 하기</button>
+            {sequenceResult && <div className="ml-2 font-bold text-sky-600">{sequenceResult}</div>}
+          </div>
+          <div className="mt-10 border-t border-slate-200 pt-8">
+            <h2 className="text-2xl font-bold mb-6">2. 집에서 학교까지 오는 과정 만들기</h2>
+            <div className="rounded-3xl bg-slate-50 p-6 space-y-3 max-w-2xl">
+              {schoolSteps.map((step, idx) => (
+                <div key={idx} className="flex items-center gap-4">
+                  <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center font-extrabold text-slate-500">{idx + 1}</div>
+                  <input value={step} onChange={(e) => setSchoolSteps((prev) => prev.map((v, i) => i === idx ? e.target.value : v))} className="flex-1 rounded-2xl border border-slate-300 bg-white px-4 py-3 outline-none font-medium focus:border-sky-400" placeholder={`${idx + 1}번째 과정을 직접 입력하세요`} />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function YesNoTab({ selectedSlot, setSelectedSlot, yesNoAnswers, assignAnimal, removeAnimal, checkYesNo, clearYesNo, yesNoFeedback }) {
+      const ynNodes = [
+        { id: 'qTail', type: 'decision', text: '꼬리를 가지고\n있나요?', x: 400, y: 20 },
+        { id: 'tailNo', type: 'process', text: '빈칸 1', x: 100, y: 160 },
+        { id: 'qBark', type: 'decision', text: '짖나요?', x: 650, y: 160 },
+        { id: 'qWing', type: 'decision', text: '날개를 가지고\n있나요?', x: 300, y: 340 },
+        { id: 'barkYes', type: 'process', text: '빈칸 2', x: 900, y: 340 },
+        { id: 'wingNo', type: 'process', text: '빈칸 3', x: 50, y: 520 },
+        { id: 'wingYes', type: 'process', text: '빈칸 4', x: 550, y: 520 },
+      ];
+      const ynConnections = [
+        { id: 'y1', from: 'qTail', to: 'tailNo', label: 'NO' }, { id: 'y2', from: 'qTail', to: 'qBark', label: 'YES' },
+        { id: 'y3', from: 'qBark', to: 'qWing', label: 'NO' }, { id: 'y4', from: 'qBark', to: 'barkYes', label: 'YES' },
+        { id: 'y5', from: 'qWing', to: 'wingNo', label: 'NO' }, { id: 'y6', from: 'qWing', to: 'wingYes', label: 'YES' },
+      ];
+      const nodesMap = new Map(ynNodes.map(n => [n.id, n]));
+
+      return (
+        <div className="rounded-3xl bg-white p-6 shadow-sm">
+          <h2 className="text-2xl font-bold mb-2">Yes or No 게임 1</h2>
+          <p className="text-slate-600 mb-6">순서도를 따라가며 빈칸을 클릭한 다음, 아래쪽 동물 버튼을 눌러 알맞은 동물을 넣어보세요. (한 빈칸에 여러 동물이 들어갈 수 있습니다!)</p>
+          <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
+            <div className="rounded-3xl bg-slate-50 p-6 flex justify-center overflow-x-auto">
+              <div className="relative" style={{ width: 1150, height: 640 }}>
+                <svg className="absolute inset-0 w-full h-full pointer-events-none">
+                  <defs><marker id="ynArrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569" /></marker></defs>
+                  {ynConnections.map((conn) => {
+                    const path = buildConnectionPath({ ...conn, fromId: conn.from, toId: conn.to }, nodesMap);
+                    const labelCoords = getConnectionLabelCoords({ ...conn, fromId: conn.from, toId: conn.to }, nodesMap);
+                    return (
+                      <g key={conn.id}>
+                        <path d={path} fill="none" stroke="#475569" strokeWidth="3" markerEnd="url(#ynArrow)" strokeLinejoin="round" />
+                        {labelCoords && <text x={labelCoords.x} y={labelCoords.y + 5} fontSize="14" fontWeight="800" fill={conn.label === 'YES' ? "#0284c7" : "#e11d48"} textAnchor="middle">{conn.label}</text>}
+                      </g>
+                    );
+                  })}
+                </svg>
+                {ynNodes.map((node) => {
+                  const isBlank = node.type === 'process';
+                  if (isBlank) {
+                    const isSelected = selectedSlot === node.id;
+                    const answers = yesNoAnswers[node.id] || [];
+                    return (
+                      <div key={node.id} className="absolute" style={{ left: node.x, top: node.y, width: 200, height: 100 }}>
+                        <button onClick={() => setSelectedSlot(node.id)} className={`w-full h-full rounded-2xl border-4 ${isSelected ? "border-sky-500 bg-sky-50" : "border-dashed border-slate-300 bg-white"} p-3 flex flex-col items-center justify-center transition-all`}>
+                          {answers.length > 0 ? (
+                            <div className="flex flex-wrap gap-1.5 justify-center w-full">
+                              {answers.map(animal => (
+                                <span key={animal} onClick={(e) => { e.stopPropagation(); removeAnimal(node.id, animal); }} className="bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold shadow-sm hover:bg-rose-50 hover:border-rose-300 hover:text-rose-600 transition">
+                                  {animal} <span className="text-[10px] ml-1 opacity-50">✕</span>
+                                </span>
+                              ))}
+                            </div>
+                          ) : <span className="text-sm font-bold text-slate-400">{node.text}</span>}
+                        </button>
+                      </div>
+                    );
+                  }
+                  return <div key={node.id} className="absolute" style={{ left: node.x, top: node.y }}><FlowShape type={node.type} text={node.text} /></div>;
+                })}
+              </div>
+            </div>
+            <div className="rounded-3xl bg-slate-50 p-6 flex flex-col gap-6">
+              <div>
+                <h3 className="text-lg font-bold mb-3">동물 예시 목록</h3>
+                <div className="flex flex-wrap gap-2">
+                  {YES_NO_ANIMALS.map((animal) => {
+                    const isUsed = Object.values(yesNoAnswers).some(list => list.includes(animal));
+                    return <button key={animal} onClick={() => assignAnimal(animal)} className={`rounded-xl border-2 px-3 py-1.5 text-sm font-bold transition ${isUsed ? 'border-slate-200 bg-slate-100 text-slate-400' : 'border-slate-300 bg-white text-slate-700 hover:border-sky-400 hover:bg-sky-50'}`}>{animal}</button>;
+                  })}
+                </div>
+              </div>
+              <div className="rounded-2xl bg-white p-4 border border-slate-200">
+                <div className="text-sm font-bold text-slate-600 mb-1">현재 선택한 빈칸:</div>
+                <div className="font-extrabold text-sky-600 text-lg">{selectedSlot ? selectedSlot.replace("tailNo", "빈칸 1").replace("barkYes", "빈칸 2").replace("wingNo", "빈칸 3").replace("wingYes", "빈칸 4") : "클릭하여 빈칸 선택"}</div>
+              </div>
+              <div className="flex flex-col gap-2 mt-auto">
+                <button onClick={checkYesNo} className="w-full rounded-xl bg-slate-900 py-3 font-bold text-white shadow hover:bg-slate-800">정답 확인하기</button>
+                <button onClick={clearYesNo} className="w-full rounded-xl bg-white border border-slate-300 py-3 font-bold text-slate-700 hover:bg-slate-100">모두 초기화</button>
+              </div>
+              {yesNoFeedback && <div className={`rounded-xl p-4 text-sm font-bold text-center border ${yesNoFeedback.includes('좋아요') ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-rose-50 border-rose-200 text-rose-700'}`}>{yesNoFeedback}</div>}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function Flow1Tab() {
+      return (
+        <div className="space-y-6">
+          <div className="rounded-3xl bg-white p-6 shadow-sm border border-slate-100">
+            <h2 className="text-2xl font-bold mb-4">순서도 도형 규칙</h2>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              {FLOW_SHAPE_GUIDE.map((item) => (
+                <div key={item.label} className="rounded-2xl bg-slate-50 p-4 flex flex-col items-center text-center border border-slate-200">
+                  <div className="h-20 flex items-center justify-center scale-75 origin-center">
+                    {item.type === 'connector' ? (
+                      <svg width="100" height="20" viewBox="0 0 100 20"><path d="M 0 10 L 90 10" stroke="#475569" strokeWidth="4" fill="none" markerEnd="url(#guideArrow)" /><defs><marker id="guideArrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker></defs></svg>
+                    ) : <FlowShape type={item.type} text={item.label} />}
+                  </div>
+                  <div className="font-extrabold mt-2">{item.label}</div>
+                  <div className="mt-1 text-xs text-slate-600 font-medium">{item.desc}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="rounded-3xl bg-white p-6 shadow-sm border border-slate-100">
+            <h2 className="text-2xl font-bold mb-4">예시 1: 횡단보도 건너기 알고리즘</h2>
+            <div className="rounded-2xl bg-sky-50 p-5 mb-6 text-slate-800 font-medium leading-relaxed border border-sky-100">
+              <span className="font-extrabold text-sky-700 block mb-2">[문제 상황]</span>길을 따라 걷고 있다. 횡단보도가 나올 때까지 직진하다가 횡단보도가 나오면 신호등의 색을 확인한다. 신호등의 색이 초록색일 때는 건너고, 초록색이 아닐 때는 기다린다.
+            </div>
+            <div className="overflow-x-auto pb-4"><StaticFlowCanvas width={760} height={700} nodes={STATIC_CROSSWALK_NODES} connections={STATIC_CROSSWALK_CONNECTIONS} markerId="cwArrow" /></div>
+          </div>
+          <div className="rounded-3xl bg-white p-6 shadow-sm border border-slate-100">
+            <h2 className="text-2xl font-bold mb-4">예시 2: 자판기에서 음료수 뽑기 알고리즘</h2>
+            <div className="rounded-2xl bg-sky-50 p-5 mb-6 text-slate-800 font-medium leading-relaxed border border-sky-100">
+              <span className="font-extrabold text-sky-700 block mb-2">[문제 상황]</span>자판기에서 음료수를 사서 먹어야 한다. 원하는 음료수가 있는지 확인 후 있으면 동전을 넣고, 없으면 다른 자판기로 간다.<br/>음료수를 뽑을 수 있을 만큼 동전을 넣고, 원하는 음료수를 선택하여 꺼낸다. 거스름돈이 있는 경우 거스름돈을 꺼낸다.
+            </div>
+            <div className="overflow-x-auto pb-4"><StaticFlowCanvas width={1080} height={1010} nodes={STATIC_VENDING_NODES} connections={STATIC_VENDING_CONNECTIONS} markerId="vdArrow" /></div>
+          </div>
+        </div>
+      );
+    }
+
+    function Flow2Tab({ ramenNodes, setRamenNodes, ramenConnections, setRamenConnections, blankProblem, setBlankProblem, blankNodes, setBlankNodes, blankConnections, setBlankConnections }) {
+      return (
+        <div className="space-y-6">
+          <div className="rounded-3xl bg-white p-6 shadow-sm">
+            <h2 className="text-2xl font-bold mb-2">순서도 직접 만들기</h2>
+            <p className="text-slate-600 font-medium">문제 상황에 맞춰 도형을 끌어다 놓으며 직접 순서도를 완성해 보세요. 선을 클릭하면 [예/아니오]를 표시할 수 있습니다.</p>
+          </div>
+          {/* 활동 1: 라면 문제 (문제 상황은 주어지되, 캔버스는 비어있음) */}
+          <div className="rounded-3xl bg-white p-6 shadow-sm">
+            <FlowEditorCanvas title="활동 1: 라면 끓이기" problemText={RAMEN_PROBLEM} nodes={ramenNodes} setNodes={setRamenNodes} connections={ramenConnections} setConnections={setRamenConnections} canvasId="ramenEditor" />
+          </div>
+          {/* 활동 2: 사용자 지정 문제 */}
+          <div className="rounded-3xl bg-white p-6 shadow-sm">
+            <FlowEditorCanvas title="활동 2: 나만의 알고리즘" problemValue={blankProblem} setProblemValue={setBlankProblem} allowProblemEdit nodes={blankNodes} setNodes={setBlankNodes} connections={blankConnections} setConnections={setBlankConnections} canvasId="blankEditor" />
+          </div>
+        </div>
+      );
+    }
+
+    // --- 메인 앱 ---
+    function AlgorithmPracticeWebApp() {
+      const tabs = [
+        { id: "sequence", label: "1. 순서도 기초" },
+        { id: "yesno", label: "2. Yes or No 게임" },
+        { id: "flow1", label: "3. 순서도 예시" },
+        { id: "flow2", label: "4. 순서도 만들기" },
+      ];
+
+      const [activeTab, setActiveTab] = useState("sequence");
+      
+      const [chosenSteps, setChosenSteps] = useState([]);
+      const [remainingSteps, setRemainingSteps] = useState([...SHOPPING_SHUFFLED]);
+      const [sequenceResult, setSequenceResult] = useState("");
+      const [schoolSteps, setSchoolSteps] = useState(["", "", "", "", "", ""]);
+      
+      const [selectedSlot, setSelectedSlot] = useState(null);
+      const [yesNoAnswers, setYesNoAnswers] = useState({ tailNo: [], barkYes: [], wingNo: [], wingYes: [] });
+      const [yesNoFeedback, setYesNoFeedback] = useState("");
+
+      // 라면 끓이기와 자유 주제 모두 초기 캔버스는 비어있는 상태로 시작
+      const [ramenNodes, setRamenNodes] = useState([]);
+      const [ramenConnections, setRamenConnections] = useState([]);
+      
+      const [blankProblem, setBlankProblem] = useState("");
+      const [blankNodes, setBlankNodes] = useState([]);
+      const [blankConnections, setBlankConnections] = useState([]);
+
+      const addStep = (idx) => { const p = remainingSteps[idx]; if(!p) return; setChosenSteps(prev => [...prev, p]); setRemainingSteps(prev => prev.filter((_, i) => i !== idx)); setSequenceResult(""); };
+      const removeStep = (idx) => { const r = chosenSteps[idx]; if(!r) return; setChosenSteps(prev => prev.filter((_, i) => i !== idx)); setRemainingSteps(prev => [...prev, r]); setSequenceResult(""); };
+      const checkSequence = () => setSequenceResult(arraysEqual(chosenSteps, SHOPPING_STEPS) ? "완벽합니다! 순서가 정확하게 맞아요." : "순서가 조금 다릅니다. 다시 확인해 보세요.");
+      const resetSequence = () => { setChosenSteps([]); setRemainingSteps([...SHOPPING_SHUFFLED]); setSequenceResult(""); };
+
+      const assignAnimal = (animal) => {
+        if (!selectedSlot) return;
+        setYesNoAnswers((prev) => {
+          if (prev[selectedSlot].includes(animal)) return prev;
+          const newState = { ...prev };
+          Object.keys(newState).forEach(key => { newState[key] = newState[key].filter(a => a !== animal); });
+          newState[selectedSlot].push(animal); return newState;
+        });
+        setYesNoFeedback("");
+      };
+      const removeAnimal = (slotId, animal) => { setYesNoAnswers((prev) => ({ ...prev, [slotId]: prev[slotId].filter(a => a !== animal) })); setYesNoFeedback(""); };
+      const clearYesNo = () => { setYesNoAnswers({ tailNo: [], barkYes: [], wingNo: [], wingYes: [] }); setSelectedSlot(null); setYesNoFeedback(""); };
+      const checkYesNo = () => {
+        const total = Object.values(yesNoAnswers).reduce((acc, arr) => acc + arr.length, 0);
+        if (total < YES_NO_ANIMALS.length) { setYesNoFeedback(`모든 동물을 배치해야 합니다. (현재 ${total}/${YES_NO_ANIMALS.length}마리)`); return; }
+        const isAllCorrect = Object.keys(yesNoAnswers).every((key) => yesNoAnswers[key].every(a => YES_NO_TARGETS[key].includes(a)));
+        setYesNoFeedback(isAllCorrect ? "좋아요! 모든 동물을 알맞은 위치에 잘 분류했습니다." : "일부 동물의 위치가 맞지 않아요.");
+      };
+
+      return (
+        <div className="min-h-screen bg-slate-200 p-3 md:p-6 font-sans text-slate-900">
+          <div className="mx-auto max-w-[1400px] space-y-6">
+            <header className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between rounded-3xl bg-white p-6 md:px-8 shadow-sm">
+              <div>
+                <h1 className="text-3xl font-black tracking-tight text-slate-900">알고리즘 실습 활동지</h1>
+                <p className="mt-1 text-sm font-bold text-slate-500">순서의 중요성을 배우고 직접 설계해 보아요.</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {tabs.map((tab) => (
+                  <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`rounded-2xl px-5 py-3 text-sm font-extrabold transition-all duration-200 ${activeTab === tab.id ? "bg-slate-900 text-white shadow-lg scale-105" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </header>
+
+            <main>
+              {activeTab === "sequence" && <SequenceTab chosenSteps={chosenSteps} remainingSteps={remainingSteps} addStep={addStep} removeStep={removeStep} checkSequence={checkSequence} resetSequence={resetSequence} sequenceResult={sequenceResult} schoolSteps={schoolSteps} setSchoolSteps={setSchoolSteps} />}
+              {activeTab === "yesno" && <YesNoTab selectedSlot={selectedSlot} setSelectedSlot={setSelectedSlot} yesNoAnswers={yesNoAnswers} assignAnimal={assignAnimal} removeAnimal={removeAnimal} checkYesNo={checkYesNo} clearYesNo={clearYesNo} yesNoFeedback={yesNoFeedback} />}
+              {activeTab === "flow1" && <Flow1Tab />}
+              {activeTab === "flow2" && <Flow2Tab ramenNodes={ramenNodes} setRamenNodes={setRamenNodes} ramenConnections={ramenConnections} setRamenConnections={setRamenConnections} blankProblem={blankProblem} setBlankProblem={setBlankProblem} blankNodes={blankNodes} setBlankNodes={setBlankNodes} blankConnections={blankConnections} setBlankConnections={setBlankConnections} />}
+            </main>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<AlgorithmPracticeWebApp />);
+  </script>
+</body>
+</html>
